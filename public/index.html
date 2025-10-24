@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Image Viewer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 40px;
+            max-width: 500px;
+            width: 100%;
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 30px;
+            font-size: 28px;
+        }
+
+        .input-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #555;
+            font-weight: 600;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+            text-transform: uppercase;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        button {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .image-container {
+            margin-top: 30px;
+            text-align: center;
+            display: none;
+        }
+
+        .image-container.show {
+            display: block;
+        }
+
+        .student-image {
+            max-width: 100%;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            margin-bottom: 15px;
+        }
+
+        .error {
+            background: #fee;
+            color: #c33;
+            padding: 12px;
+            border-radius: 8px;
+            margin-top: 15px;
+            display: none;
+        }
+
+        .error.show {
+            display: block;
+        }
+
+        .loading {
+            text-align: center;
+            color: #667eea;
+            margin-top: 20px;
+            display: none;
+        }
+
+        .loading.show {
+            display: block;
+        }
+
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .roll-number-display {
+            font-size: 14px;
+            color: #666;
+            margin-top: 10px;
+            font-weight: 600;
+        }
+
+        .download-btn {
+            margin-top: 15px;
+            padding: 10px 20px;
+            background: #28a745;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        .download-btn:hover {
+            background: #218838;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎓 Student Image Viewer</h1>
+        
+        <div class="input-group">
+            <label for="rollno">Enter Roll Number:</label>
+            <input 
+                type="text" 
+                id="rollno" 
+                placeholder="e.g., 22CSE589"
+                autocomplete="off"
+            >
+        </div>
+
+        <button id="fetchBtn" onclick="fetchImage()">Fetch Image</button>
+
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p>Loading image...</p>
+        </div>
+
+        <div class="error" id="error"></div>
+
+        <div class="image-container" id="imageContainer">
+            <img id="studentImage" class="student-image" alt="Student Photo">
+            <div class="roll-number-display" id="rollDisplay"></div>
+            <button class="download-btn" onclick="downloadImage()">📥 Download Image</button>
+        </div>
+    </div>
+
+    <script>
+        // API endpoint - using relative path for Vercel deployment
+        const API_URL = '/api/getimage';
+        let currentRollNo = '';
+        let currentImageBlob = null;
+
+        // Allow Enter key to submit
+        document.getElementById('rollno').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                fetchImage();
+            }
+        });
+
+        async function fetchImage() {
+            const rollno = document.getElementById('rollno').value.trim().toUpperCase();
+            const loading = document.getElementById('loading');
+            const error = document.getElementById('error');
+            const imageContainer = document.getElementById('imageContainer');
+            const fetchBtn = document.getElementById('fetchBtn');
+
+            // Reset UI
+            error.classList.remove('show');
+            imageContainer.classList.remove('show');
+            
+            if (!rollno) {
+                showError('Please enter a roll number');
+                return;
+            }
+
+            // Show loading
+            loading.classList.add('show');
+            fetchBtn.disabled = true;
+            currentRollNo = rollno;
+
+            try {
+                const response = await fetch(`${API_URL}?rollno=${encodeURIComponent(rollno)}`);
+
+                loading.classList.remove('show');
+                fetchBtn.disabled = false;
+
+                if (response.ok) {
+                    const blob = await response.blob();
+                    currentImageBlob = blob;
+                    const imageUrl = URL.createObjectURL(blob);
+                    
+                    document.getElementById('studentImage').src = imageUrl;
+                    document.getElementById('rollDisplay').textContent = `Roll No: ${rollno}`;
+                    imageContainer.classList.add('show');
+                } else {
+                    let errorMessage = 'Failed to fetch image. Please check the roll number.';
+                    try {
+                        const errorData = await response.json();
+                        errorMessage = errorData.message || errorMessage;
+                    } catch (e) {
+                        // If response is not JSON, use default message
+                    }
+                    showError(errorMessage);
+                }
+            } catch (err) {
+                loading.classList.remove('show');
+                fetchBtn.disabled = false;
+                showError('Network error. Please try again.');
+                console.error('Error:', err);
+            }
+        }
+
+        function downloadImage() {
+            if (!currentImageBlob || !currentRollNo) return;
+            
+            const url = URL.createObjectURL(currentImageBlob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${currentRollNo}.jpg`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        function showError(message) {
+            const error = document.getElementById('error');
+            error.textContent = message;
+            error.classList.add('show');
+        }
+    </script>
+</body>
+</html>

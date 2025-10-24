@@ -1,0 +1,16 @@
+{
+  "name": "student-image-viewer",
+  "version": "1.0.0",
+  "description": "Student image viewer with secure cookie handling",
+  "type": "module",
+  "scripts": {
+    "dev": "vercel dev",
+    "build": "echo 'No build required'"
+  },
+  "dependencies": {
+    "axios": "^1.6.2"
+  },
+  "engines": {
+    "node": ">=18.x"
+  }
+}
